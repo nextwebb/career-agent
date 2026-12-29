@@ -20,6 +20,10 @@
 
 One command generates a tailored CV + cover letter PDF per role with deterministic quality gates. For browser workflows with enough platform evidence and safe field classification, the agent fills safe ATS fields, then hands off sensitive, consent, attestation, legal, and Submit controls to you.
 
+The Job Application Quality integration is **beta**. Its verified evidence is a
+synthetic local demonstration; a live Claude model session and customer outcomes
+have not been verified for this integration.
+
 For optional local Job Application Quality checks, set `JOBQA_ROOT` to that
 project's checkout or pass `--jobqa-root <path>` to `src/generate_application.py`.
 The checker reads text extracted from both generated PDFs and blocks configured

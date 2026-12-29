@@ -89,6 +89,19 @@ jobs:
       - name: Run smoke tests
         run: pytest tests/smoke_test.py -v
 
+      - name: Check out the pinned JobQA checker
+        uses: actions/checkout@v7
+        with:
+          repository: nextwebb/job-application-quality
+          ref: 2df014884dc9daa6b44bc87e5ce5b52fb390363c
+          path: .jobqa-checker
+          persist-credentials: false
+
+      - name: Check PDF-to-JobQA integration
+        env:
+          JOBQA_TEST_ROOT: ${{ github.workspace }}/.jobqa-checker
+        run: pytest tests/test_jobqa_workspace.py tests/test_jobqa_integration.py -v
+
   integration-test:
     name: Integration Tests
     runs-on: ubuntu-latest
