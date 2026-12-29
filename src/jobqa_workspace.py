@@ -8,10 +8,9 @@ job-application-quality expects a workspace directory containing:
 
 career-agent uses different schemas. This module translates between them.
 
-The translation is lossy in two places:
-  - claims[] are derived from experience bullets with confidence: "inferred"
-  - work_authorization defaults to Nigeria-based / requires-sponsorship unless
-    profile.eeo overrides it
+Claims are derived from measurable experience bullets with confidence: "inferred".
+This is source traceability, not independent verification. Missing eligibility
+stays unknown; the default policy blocks unknown sponsorship and remote status.
 
 Add profile.eeo and profile.forbidden_claims for more accurate policy gates.
 """
@@ -79,14 +78,41 @@ def generate_jobqa_workspace(
     candidate = _build_candidate(profile)
     role_intake = _build_role_intake(role)
 
-    (workspace_dir / "candidate.json").write_text(
-        json.dumps(candidate, indent=2, ensure_ascii=False)
-    )
-    (workspace_dir / "role.json").write_text(json.dumps(role_intake, indent=2, ensure_ascii=False))
-
+    baseline_artifacts = []
     for artifact in artifacts or []:
-        if artifact.exists():
-            shutil.copy2(artifact, artifacts_dir / artifact.name)
+        if not artifact.is_file():
+            raise WorkspaceTranslationError(f"Missing artifact: {artifact}. Regenerate the packet.")
+        target = artifacts_dir / artifact.name
+        shutil.copy2(artifact, target)
+        # JobQA reads UTF-8 text, not PDF bytes. Preserve the original and derive
+        # the checked text from it, never from an agent-authored summary.
+        if artifact.suffix.lower() == ".pdf":
+            from pypdf import PdfReader
+
+            try:
+                text = "\n".join(page.extract_text() or "" for page in PdfReader(target).pages)
+            except Exception as error:
+                raise WorkspaceTranslationError(f"Cannot extract PDF text: {artifact}") from error
+            if not text.strip():
+                raise WorkspaceTranslationError(f"No text extracted from PDF: {artifact}")
+            target = target.with_suffix(".pdf.txt")
+            target.write_text(text, encoding="utf-8")
+        baseline_artifacts.append(
+            {
+                "artifact_id": artifact.stem,
+                "type": "cover_letter" if "coverletter" in artifact.stem.lower() else "cv",
+                "path": str(target.relative_to(workspace_dir)),
+                # Select both documents, rather than JobQA's fallback of only one CV.
+                "role_family": role_intake["title"],
+            }
+        )
+    candidate["baseline_artifacts"] = baseline_artifacts
+    (workspace_dir / "candidate.json").write_text(
+        json.dumps(candidate, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    (workspace_dir / "role.json").write_text(
+        json.dumps(role_intake, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
     return workspace_dir
 
@@ -110,17 +136,21 @@ def _build_candidate(profile: dict[str, Any]) -> dict[str, Any]:
     work_auth: dict[str, Any] = {
         "current_right_to_work": eeo.get("current_right_to_work", []),
         "requires_sponsorship_for_eu_uk_us": eeo.get("requires_sponsorship_for_eu_uk_us", True),
-        "contractor_globally": eeo.get("contractor_globally", True),
+        "current_country": eeo.get("current_country", "unknown"),
+        "global_remote_contractor": eeo.get("contractor_globally", False),
     }
 
     claims = _derive_claims(profile.get("experience", []))
-    forbidden_claims: list[Any] = profile.get("forbidden_claims", [])
-
-    yolo = profile.get("yolo_mode", {})
+    forbidden_claims = profile.get("forbidden_claims", [])
+    if not isinstance(forbidden_claims, list) or not all(
+        isinstance(claim, str) for claim in forbidden_claims
+    ):
+        raise WorkspaceTranslationError("profile.forbidden_claims must be an array of strings.")
 
     return {
         "candidate_name": candidate_name,
         "tenant_id": profile.get("email", ""),
+        "canonical_facts_version": profile.get("canonical_facts_version", "unversioned"),
         "contact": {
             "email": profile.get("email", ""),
             "phone": phone.get("formatted", ""),
@@ -131,7 +161,13 @@ def _build_candidate(profile: dict[str, Any]) -> dict[str, Any]:
         "work_authorization": work_auth,
         "claims": claims,
         "forbidden_claims": forbidden_claims,
-        "application_policy": yolo.get("permitted_tiers", ["volume"]),
+        "application_policy": {
+            "allowed_ats": ["ashby", "greenhouse", "lever"],
+            "skip_if_sponsorship_unavailable": True,
+            "skip_if_sponsorship_unknown_for_relocation": True,
+            "skip_if_remote_country_unverified": True,
+            "requires_explicit_submit_approval": True,
+        },
     }
 
 
@@ -140,9 +176,9 @@ def _derive_claims(experience: list[dict[str, Any]]) -> list[dict[str, Any]]:
     Derive claims from experience bullets with confidence: "inferred".
 
     Only bullets with measurable signals (numbers, percentages, verb outcomes)
-    are included to reduce noise. These claims are truth-checked by
-    qa_artifacts.py against the artifact text — if the CV omits a claim, the
-    gate will flag it. That is correct behavior.
+    are included to reduce noise. JobQA compares required skills with this
+    source text and detects explicitly forbidden claims in artifact text.
+    It does not verify every assertion or require every source claim in a CV.
     """
     claims: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -192,13 +228,14 @@ def _build_role_intake(role: dict[str, Any]) -> dict[str, Any]:
         "title": role.get("title", ""),
         "job_url": role.get("url", ""),
         "ats": ats_mapped,
+        "location": role.get("location", ""),
         "remote": {
             "status": remote_status_val,
-            "allowed_regions": [],
+            "allowed_regions": role.get("allowed_regions", []),
         },
         "sponsorship": {
             "status": sponsorship_status,
-            "evidence": "",
+            "evidence": role.get("sponsorship_evidence", ""),
         },
         "required_skills": required_skills,
     }

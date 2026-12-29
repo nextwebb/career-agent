@@ -20,6 +20,13 @@
 
 One command generates a tailored CV + cover letter PDF per role with deterministic quality gates. For browser workflows with enough platform evidence and safe field classification, the agent fills safe ATS fields, then hands off sensitive, consent, attestation, legal, and Submit controls to you.
 
+For optional local Job Application Quality checks, set `JOBQA_ROOT` to that
+project's checkout or pass `--jobqa-root <path>` to `src/generate_application.py`.
+The checker reads text extracted from both generated PDFs and blocks configured
+forbidden claims or failed eligibility checks. Missing skill evidence remains a
+review warning. This is a bounded quality check, not universal fact verification
+or permission to submit. See [the reproducible synthetic demo](docs/quality-demo.md).
+
 Not a template engine. Not a job tracker. An agent-assisted workflow with deterministic handoff points.
 
 Design philosophy: keep the workflow lightweight, keep career data local, and make generated application materials comprehensive enough for review without pretending to guarantee recruiter or ATS outcomes.

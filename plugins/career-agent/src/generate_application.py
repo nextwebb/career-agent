@@ -26,6 +26,7 @@ Output PDFs:     ./generated/ in the current workspace
 import argparse
 import importlib.util
 import json
+import os
 import sys
 import time
 import webbrowser
@@ -409,6 +410,7 @@ def generate(
     role_id: str,
     open_url: bool = False,
     quality_gates: bool = True,
+    jobqa_root: Path | None = None,
 ) -> tuple[str, str]:
     if not HAS_REPORTLAB:
         print("ERROR: reportlab is not installed.")
@@ -441,6 +443,17 @@ def generate(
                 "Fix profile.json or the role config, then regenerate. "
                 "Use --no-quality-gates only for diagnostics."
             )
+
+    if jobqa_root is not None:
+        from packet_review import review_packet
+
+        review_packet(
+            PROFILE_PATH,
+            ROLES_DIR / f"{role_id}.json",
+            [Path(cv_path), Path(cl_path)],
+            jobqa_root,
+            OUTPUT_DIR / f"{prefix}_jobqa",
+        )
 
     url = config.get("url", "")
     if open_url and url:
@@ -491,7 +504,16 @@ def main():
         action="store_true",
         help="Generate PDFs without deterministic quality gates (diagnostics only)",
     )
+    parser.add_argument(
+        "--jobqa-root",
+        type=Path,
+        default=Path(os.environ["JOBQA_ROOT"]) if os.environ.get("JOBQA_ROOT") else None,
+        help="Also require local Job Application Quality checks using this repository root",
+    )
     args = parser.parse_args()
+
+    if args.jobqa_root and args.no_quality_gates:
+        parser.error("--jobqa-root cannot be combined with --no-quality-gates")
 
     if args.list:
         list_roles()
@@ -519,6 +541,7 @@ def main():
                     role_id,
                     open_url=args.open,
                     quality_gates=not args.no_quality_gates,
+                    jobqa_root=args.jobqa_root,
                 )
                 results.append((role_id, cv, cl))
                 if args.open and i < len(role_ids) - 1:
@@ -548,6 +571,7 @@ def main():
                 args.role,
                 open_url=args.open,
                 quality_gates=not args.no_quality_gates,
+                jobqa_root=args.jobqa_root,
             )
         except QualityGateError as e:
             print(f"\nERROR: {e}")

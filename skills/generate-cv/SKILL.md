@@ -107,6 +107,20 @@ If the packaged script cannot be found, stop and report that the career-agent pa
 
 The generator runs deterministic quality gates after writing the PDFs.
 
+When the user requests Job Application Quality checks, set `JOBQA_ROOT` to its
+local repository root (or pass `--jobqa-root <path>` to the generator). The
+generator then requires both its built-in PDF gates and the external checker.
+An invalid checker path, unknown eligibility, or a failed check blocks success;
+do not bypass it to produce a passing demo.
+
+This integration extracts text from both generated PDFs, writes a JobQA
+workspace under `generated/<prefix>_jobqa/`, and runs the checker's actual CLI.
+Read `output/qa-report.json` and report warnings as well as failures. On policy
+or validation failure, read `checker.stderr.txt`. JobQA detects configured
+forbidden phrases and missing required-skill evidence; it does not prove every
+statement is true. Its manifest leaves approval pending. A successful check
+does not authorize submission. Failed draft PDFs remain on disk for review.
+
 Hard failures stop the command unless `--no-quality-gates` is used for diagnostics:
 - PDF is unreadable or not text-extractable
 - Required CV sections are missing
