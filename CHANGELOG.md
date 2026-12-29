@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Translate career-agent packets to the JobQA schema and check text extracted
+  from both PDFs; missing or unreadable artifacts now block the bridge.
+- Add opt-in `--jobqa-root` / `JOBQA_ROOT` generation review, a synthetic replay
+  demo and integration tests against the actual external checker.
+
+
 ## [1.11.0](https://github.com/nextwebb/career-agent/compare/v1.10.1...v1.11.0) (2026-07-09)
 
 

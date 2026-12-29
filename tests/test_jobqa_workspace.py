@@ -125,24 +125,32 @@ class TestGenerateJobqaWorkspace:
         role_path = write_json(tmp_path / "role.json", MINIMAL_ROLE)
 
         cv = tmp_path / "Jane_Doe_Acme_CV.pdf"
-        cv.write_bytes(b"%PDF-1.4\n" + b"x" * 600)
+        from reportlab.pdfgen import canvas
+
+        document = canvas.Canvas(str(cv))
+        document.drawString(40, 700, "Synthetic application evidence")
+        document.save()
 
         workspace = tmp_path / "workspace"
         generate_jobqa_workspace(profile_path, role_path, workspace, artifacts=[cv])
 
         assert (workspace / "artifacts" / "Jane_Doe_Acme_CV.pdf").exists()
+        text = workspace / "artifacts" / "Jane_Doe_Acme_CV.pdf.txt"
+        assert "Synthetic application evidence" in text.read_text()
+        candidate = json.loads((workspace / "candidate.json").read_text())
+        assert candidate["baseline_artifacts"][0]["path"] == "artifacts/" + text.name
 
-    def test_missing_artifacts_are_silently_skipped(self, tmp_path: Path):
+    def test_missing_artifacts_block_review(self, tmp_path: Path):
         profile_path = write_json(tmp_path / "profile.json", MINIMAL_PROFILE)
         role_path = write_json(tmp_path / "role.json", MINIMAL_ROLE)
         workspace = tmp_path / "workspace"
-        # should not raise for a non-existent artifact
-        generate_jobqa_workspace(
-            profile_path,
-            role_path,
-            workspace,
-            artifacts=[tmp_path / "nonexistent.pdf"],
-        )
+        with pytest.raises(WorkspaceTranslationError, match="Missing artifact"):
+            generate_jobqa_workspace(
+                profile_path,
+                role_path,
+                workspace,
+                artifacts=[tmp_path / "nonexistent.pdf"],
+            )
         assert not list((workspace / "artifacts").iterdir())
 
 
@@ -185,7 +193,7 @@ class TestBuildCandidate:
         assert c["forbidden_claims"] == []
 
     def test_forbidden_claims_uses_profile_field(self):
-        profile = {**MINIMAL_PROFILE, "forbidden_claims": [{"claim_id": "x", "text": "foo"}]}
+        profile = {**MINIMAL_PROFILE, "forbidden_claims": ["foo"]}
         c = _build_candidate(profile)
         assert len(c["forbidden_claims"]) == 1
 

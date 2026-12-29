@@ -15,6 +15,7 @@ const copiedPaths = [
   "README.md",
   "docs/apply-codex-chrome-verification.md",
   "docs/source-methodology.md",
+  "docs/quality-demo.md",
   "profile.example.json",
   "requirements.txt",
   "roles.example",
