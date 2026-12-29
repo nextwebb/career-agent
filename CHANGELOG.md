@@ -10,6 +10,13 @@
   demo and integration tests against the actual external checker.
 
 
+## [1.11.1](https://github.com/nextwebb/career-agent/compare/v1.11.0...v1.11.1) (2026-12-29)
+
+
+### Fixes
+
+* connect beta PDF workflow to JobQA checks ([#212](https://github.com/nextwebb/career-agent/issues/212)) ([782ddd8](https://github.com/nextwebb/career-agent/commit/782ddd887e0d2dbe454f1b1287735bbf5227071f))
+
 ## [1.11.0](https://github.com/nextwebb/career-agent/compare/v1.10.1...v1.11.0) (2026-07-09)
 
 
